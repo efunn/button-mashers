@@ -39,6 +39,7 @@ timing (150 ms — easy has one, medium two, hard three).
 | ------------------ | ---------------- | ------------------------------------------------------------------------------------ |
 | `targetTrialCount` | number           | Desired trials per run. The actual count is the smallest fully counterbalanced multiple ≥ this that fits the bounds (default 100: 25 conditions → 100; 24 → 120). |
 | `trialCountBounds` | [number, number] | Acceptable [min, max] total trials. If no counterbalanced multiple fits, the closest one is used and the lobby shows a warning. |
+| `failScore`        | number \| null  | The run ends early (saved as aborted, titled "out of points") once its score is ≤ this. Optional; default `-10`; `null` disables (and hides the lobby's *no surrender* toggle, which players use to opt out per run). |
 
 ## scoring
 
@@ -58,6 +59,8 @@ attribution; `noPress` is applied per object when the cycle resolves.
 `KeyboardEvent.code` values (physical key positions — layout-independent)
 per hand (`l`/`r`) and finger (`t`/`i`/`m`/`r`/`l` = thumb…little).
 Duplicate codes are rejected. Remapping here is safe; the UI labels follow.
+These are the *default* controls preset — players can rebind per browser in
+the lobby's controls section (stored in `localStorage` as `bm:controls`).
 
 In single-hand modes the played hand's thumb key is replaced by
 `modes.singleHandThumbKey` (default `"Space"`, displayed as `_`); the
@@ -67,7 +70,7 @@ replaced key becomes unmapped for that mode.
 
 | field          | meaning                                                          |
 | -------------- | ----------------------------------------------------------------- |
-| `masterVolume` | 0–1 gain for the synthesized soundscape; `0` disables audio. Optional block (defaults to 0.5). |
+| `masterVolume` | 0–1 overall gain above the player's effects/music sliders (stored as `bm:audio`; effects default 50%, music muted); `0` disables all audio. Optional block (defaults to 1). |
 
 ## visuals
 

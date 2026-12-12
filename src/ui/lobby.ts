@@ -3,7 +3,8 @@ import type { ModeSelection, RunRecord } from '../core/types';
 import { planSchedule } from '../core/trialGen';
 import { resultsToCsv, csvFilename } from '../data/csv';
 import { downloadCsv } from '../data/download';
-import { listRunIds, loadRun } from '../data/store';
+import { listRunIds, loadRun, saveAudioPrefs } from '../data/store';
+import type { AudioPrefs } from '../data/store';
 
 function el<T extends HTMLElement>(id: string): T {
   const node = document.getElementById(id);
@@ -19,6 +20,9 @@ export class LobbyUI {
   private mode: ModeSelection;
   onModeChange: ((mode: ModeSelection) => void) | null = null;
   onReady: (() => void) | null = null;
+  onAudioChange: ((prefs: AudioPrefs) => void) | null = null;
+  /** Trial count of the currently selected mode (for the idle HUD counter). */
+  plannedTrials = 0;
 
   constructor(
     private readonly cfg: GameConfig,
@@ -37,6 +41,7 @@ export class LobbyUI {
       chordSize: 1,
       difficulty: defaultDifficulty,
       speed: cfg.defaultSpeed,
+      noSurrender: false,
     };
 
     // Build difficulty + speed segments from config.
@@ -58,6 +63,9 @@ export class LobbyUI {
     this.wireSegment('sel-chord', (v) => (this.mode.chordSize = Number(v) as 1 | 2 | 3));
     this.wireSegment('sel-difficulty', (v) => (this.mode.difficulty = v));
     this.wireSegment('sel-speed', (v) => (this.mode.speed = v));
+    this.wireSegment('sel-surrender', (v) => (this.mode.noSurrender = v === 'on'));
+    // Without a fail score there's nothing to surrender to.
+    el<HTMLElement>('sel-surrender').closest('.field')!.classList.toggle('hidden', cfg.run.failScore === null);
 
     if (mobile) this.applyMobileConstraints();
 
@@ -111,16 +119,54 @@ export class LobbyUI {
 
   private updateRunInfo(): void {
     const plan = planSchedule(this.getMode(), this.cfg);
+    this.plannedTrials = plan.totalTrials;
     const totalSec = Math.round(plan.runDurationMs / 1000);
     const mins = Math.floor(totalSec / 60);
-    const secs = String(totalSec % 60).padStart(2, '0');
-    this.runInfo.textContent =
-      `${plan.totalTrials} drops · ${mins}:${secs}` +
-      (plan.numSets === 1 ? ' · single combination' : '');
+    const secs = totalSec % 60;
+    const duration = mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+    this.runInfo.textContent = `${plan.totalTrials}× [${duration}]`;
     this.runInfo.classList.toggle('warn', plan.outOfBounds);
-    if (plan.outOfBounds) {
-      this.runInfo.textContent += ' · outside configured length bounds';
-    }
+    el<HTMLButtonElement>('ready').title = plan.outOfBounds
+      ? 'trial count is outside the configured length bounds'
+      : plan.numSets === 1
+        ? 'single combination'
+        : '';
+  }
+
+  /** Effects slider + music toggle/slider; persisted on every change. */
+  wireAudio(initial: AudioPrefs): void {
+    const prefs = { ...initial };
+    const sfx = el<HTMLInputElement>('vol-sfx');
+    const music = el<HTMLInputElement>('vol-music');
+    const toggle = el<HTMLButtonElement>('music-toggle');
+    const render = (): void => {
+      sfx.value = String(Math.round(prefs.sfxVolume * 100));
+      el('vol-sfx-val').textContent = sfx.value;
+      music.value = String(Math.round(prefs.musicVolume * 100));
+      el('vol-music-val').textContent = prefs.musicMuted ? 'off' : music.value;
+      music.disabled = prefs.musicMuted;
+      toggle.classList.toggle('on', !prefs.musicMuted);
+      toggle.setAttribute('aria-pressed', String(!prefs.musicMuted));
+      toggle.title = prefs.musicMuted ? 'unmute music' : 'mute music';
+    };
+    const changed = (): void => {
+      render();
+      saveAudioPrefs(prefs);
+      this.onAudioChange?.({ ...prefs });
+    };
+    sfx.addEventListener('input', () => {
+      prefs.sfxVolume = Number(sfx.value) / 100;
+      changed();
+    });
+    music.addEventListener('input', () => {
+      prefs.musicVolume = Number(music.value) / 100;
+      changed();
+    });
+    toggle.addEventListener('click', () => {
+      prefs.musicMuted = !prefs.musicMuted;
+      changed();
+    });
+    render();
   }
 
   renderPastRuns(): void {

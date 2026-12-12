@@ -45,7 +45,7 @@ describe('planSchedule', () => {
   });
 
   it('flags when no multiple fits the bounds', () => {
-    const tight = testConfig({ run: { targetTrialCount: 150, trialCountBounds: [149, 151] } });
+    const tight = testConfig({ run: { targetTrialCount: 150, trialCountBounds: [149, 151], failScore: null } });
     const plan = planSchedule(mode({ hands: 'both', chordSize: 2 }), tight);
     expect(plan.outOfBounds).toBe(true);
     expect(plan.totalTrials).toBe(100); // closest multiple of 100 to 150 is 100 or 200; 100 wins ties? |100-150|=|200-150| -> first found kept

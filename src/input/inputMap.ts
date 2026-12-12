@@ -1,13 +1,23 @@
 import type { GameConfig } from '../config/types';
-import type { FingerSlot, Hand, Finger, ModeSelection } from '../core/types';
+import type { FingerSlot, Hand, Finger, KeyBindings, ModeSelection } from '../core/types';
 import { FINGERS, HANDS, slotKey } from '../core/types';
 
-/** code -> slot lookup built from config (both-hands layout). */
-export function buildCodeMap(cfg: GameConfig): Map<string, FingerSlot> {
+export type { KeyBindings };
+
+/** The config's bindings (the "default" controls preset). */
+export function bindingsFromConfig(cfg: GameConfig): KeyBindings {
+  return {
+    keys: { l: { ...cfg.keys.l }, r: { ...cfg.keys.r } },
+    singleHandThumbKey: cfg.modes.singleHandThumbKey,
+  };
+}
+
+/** code -> slot lookup (both-hands layout). */
+export function buildCodeMap(b: KeyBindings): Map<string, FingerSlot> {
   const map = new Map<string, FingerSlot>();
   for (const hand of HANDS) {
     for (const finger of FINGERS) {
-      map.set(cfg.keys[hand][finger], { hand, finger });
+      map.set(b.keys[hand][finger], { hand, finger });
     }
   }
   return map;
@@ -15,31 +25,27 @@ export function buildCodeMap(cfg: GameConfig): Map<string, FingerSlot> {
 
 /**
  * The key code for a slot under a given mode: in single-hand modes the
- * played hand's thumb moves to the spacebar (replacing V/N); ten-finger
- * (both hands) keeps the configured thumb keys.
+ * played hand's thumb moves to the single-hand thumb key (if any);
+ * ten-finger (both hands) keeps the bound thumb keys.
  */
-export function effectiveCodeForSlot(cfg: GameConfig, mode: ModeSelection, slot: FingerSlot): string {
+export function effectiveCodeForSlot(b: KeyBindings, mode: ModeSelection, slot: FingerSlot): string {
   const playedHand: Hand | null = mode.hands === 'left' ? 'l' : mode.hands === 'right' ? 'r' : null;
-  if (playedHand !== null && slot.hand === playedHand && slot.finger === 't') {
-    return cfg.modes.singleHandThumbKey;
+  if (b.singleHandThumbKey && playedHand !== null && slot.hand === playedHand && slot.finger === 't') {
+    return b.singleHandThumbKey;
   }
-  return cfg.keys[slot.hand][slot.finger];
+  return b.keys[slot.hand][slot.finger];
 }
 
 /** code -> slot lookup for a mode. The replaced thumb key is unmapped. */
-export function buildEffectiveCodeMap(cfg: GameConfig, mode: ModeSelection): Map<string, FingerSlot> {
+export function buildEffectiveCodeMap(b: KeyBindings, mode: ModeSelection): Map<string, FingerSlot> {
   const map = new Map<string, FingerSlot>();
   for (const hand of HANDS) {
     for (const finger of FINGERS) {
       const slot: FingerSlot = { hand, finger };
-      map.set(effectiveCodeForSlot(cfg, mode, slot), slot);
+      map.set(effectiveCodeForSlot(b, mode, slot), slot);
     }
   }
   return map;
-}
-
-export function codeForSlot(cfg: GameConfig, slot: FingerSlot): string {
-  return cfg.keys[slot.hand][slot.finger];
 }
 
 /** QWERTY fallback label for a KeyboardEvent.code. */
@@ -47,31 +53,52 @@ function fallbackLabel(code: string): string {
   if (code === 'Space') return '_';
   if (code.startsWith('Key')) return code.slice(3);
   if (code.startsWith('Digit')) return code.slice(5);
-  return code;
+  if (code.startsWith('Numpad')) return `n${code.slice(6)}`;
+  const named: Record<string, string> = {
+    Semicolon: ';',
+    Quote: "'",
+    Comma: ',',
+    Period: '.',
+    Slash: '/',
+    Backslash: '\\',
+    BracketLeft: '[',
+    BracketRight: ']',
+    Minus: '-',
+    Equal: '=',
+    ShiftLeft: 'lshift',
+    ShiftRight: 'rshift',
+    ControlLeft: 'lctrl',
+    ControlRight: 'rctrl',
+    AltLeft: 'lalt',
+    AltRight: 'ralt',
+    MetaLeft: 'lcmd',
+    MetaRight: 'rcmd',
+    ArrowLeft: '←',
+    ArrowRight: '→',
+    ArrowUp: '↑',
+    ArrowDown: '↓',
+  };
+  return named[code] ?? code;
 }
 
-/**
- * Best-effort display labels for key codes (AZERTY etc. via the Keyboard
- * API where available; QWERTY letters otherwise).
- */
-export async function keyLabels(cfg: GameConfig): Promise<Map<string, string>> {
-  const labels = new Map<string, string>();
-  const codes = [...buildCodeMap(cfg).keys(), cfg.modes.singleHandThumbKey];
-  let layout: { get(code: string): string | undefined } | null = null;
-  const kbd = (navigator as { keyboard?: { getLayoutMap(): Promise<Map<string, string>> } }).keyboard;
-  if (kbd?.getLayoutMap) {
-    try {
-      layout = await kbd.getLayoutMap();
-    } catch {
-      layout = null;
-    }
+type LayoutMap = { get(code: string): string | undefined };
+let layoutMapPromise: Promise<LayoutMap | null> | null = null;
+
+/** The Keyboard API layout map where available (cached). */
+function getLayoutMap(): Promise<LayoutMap | null> {
+  if (!layoutMapPromise) {
+    const kbd = (navigator as { keyboard?: { getLayoutMap(): Promise<LayoutMap> } }).keyboard;
+    layoutMapPromise = kbd?.getLayoutMap ? kbd.getLayoutMap().catch(() => null) : Promise.resolve(null);
   }
-  for (const code of codes) {
-    // Space always displays as '_' (a layout map would return ' ').
-    const label = code === 'Space' ? '_' : (layout?.get(code) ?? fallbackLabel(code)).toUpperCase();
-    labels.set(code, label.trim() === '' ? fallbackLabel(code) : label);
-  }
-  return labels;
+  return layoutMapPromise;
+}
+
+/** Display label for one code given an (optional) layout map. */
+export function labelForCode(code: string, layout: LayoutMap | null = null): string {
+  // Space always displays as '_' (a layout map would return ' ').
+  if (code === 'Space') return '_';
+  const label = (layout?.get(code) ?? fallbackLabel(code)).toUpperCase();
+  return label.trim() === '' ? fallbackLabel(code) : label;
 }
 
 const FINGER_NAMES: Record<Finger, string> = {
@@ -88,3 +115,9 @@ export function describeSlot(slot: FingerSlot): string {
 }
 
 export { slotKey };
+
+/** A synchronous code -> label function backed by the layout map. */
+export async function keyLabeller(): Promise<(code: string) => string> {
+  const layout = await getLayoutMap();
+  return (code) => labelForCode(code, layout);
+}

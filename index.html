@@ -15,9 +15,6 @@
       <div id="ui">
         <!-- Lobby -->
         <section id="lobby" class="panel">
-          <h1>Tideline</h1>
-          <p class="tagline">catch what the water brings</p>
-
           <div class="id-row">
             <span class="id-label">participant</span>
             <span id="identifier" class="id-value">——————</span>
@@ -65,11 +62,44 @@
             <div class="seg" id="sel-difficulty" role="radiogroup"></div>
           </div>
 
-          <p id="run-info" class="run-info"></p>
+          <div class="field">
+            <span>no surrender <em>(runs always finish)</em></span>
+            <div class="seg" id="sel-surrender" role="radiogroup">
+              <button data-value="off" class="active">off</button>
+              <button data-value="on">on</button>
+            </div>
+          </div>
 
-          <button id="ready" class="primary">ready</button>
+          <div class="field">
+            <span>sound</span>
+            <div class="slider-row">
+              <span class="slider-name">effects</span>
+              <input id="vol-sfx" type="range" min="0" max="100" step="5" />
+              <span id="vol-sfx-val" class="vol-val"></span>
+            </div>
+            <div class="slider-row">
+              <button id="music-toggle" class="mini-toggle" aria-pressed="false">music</button>
+              <input id="vol-music" type="range" min="0" max="100" step="5" />
+              <span id="vol-music-val" class="vol-val"></span>
+            </div>
+          </div>
 
-          <details id="past-runs-wrap">
+          <button id="ready" class="primary">
+            <span class="ready-label">ready</span>
+            <span id="run-info" class="run-info"></span>
+          </button>
+
+          <details id="controls-wrap" class="menu-section">
+            <summary>controls</summary>
+            <div class="seg" id="sel-controls" role="radiogroup">
+              <button data-value="default">default</button>
+              <button data-value="vn">v / n</button>
+              <button data-value="custom">custom</button>
+            </div>
+            <div id="key-grid"></div>
+          </details>
+
+          <details id="past-runs-wrap" class="menu-section">
             <summary>past runs</summary>
             <ul id="past-runs"></ul>
           </details>
@@ -82,13 +112,18 @@
           <p class="hint dim">esc to go back</p>
         </div>
 
+        <!-- Press-all prompt over the end-of-run screen -->
+        <div id="restart" class="overlay hidden">
+          <h2>press all to start</h2>
+        </div>
+
         <!-- Countdown -->
         <div id="countdown" class="overlay hidden">
           <span id="countdown-num">3</span>
         </div>
 
-        <!-- HUD -->
-        <div id="hud" class="hidden">
+        <!-- HUD (always visible; cumulative score + 0/N outside runs) -->
+        <div id="hud">
           <span id="hud-score">0</span>
           <span id="hud-progress"></span>
         </div>
@@ -103,7 +138,6 @@
             <button id="save-csv" class="primary">save csv</button>
             <button id="back-to-lobby">back to shore</button>
           </div>
-          <p class="hint dim restart-hint">press all keys to start another run</p>
         </section>
 
         <!-- Mobile touch buttons -->

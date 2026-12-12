@@ -7,10 +7,10 @@ import { activeSlots, fillScheduleTimes, generateSchedule, periodOf } from './co
 import type { FingerSlot, PressClass, PressEvent, RunRecord, Trial } from './core/types';
 import { sameSlot, slotKey } from './core/types';
 import { randomIdentifier } from './data/identifier';
-import { loadProfile, saveProfile, saveRun } from './data/store';
+import { cumulativeScore, loadAudioPrefs, loadProfile, saveProfile, saveRun } from './data/store';
 import { KeyboardInput } from './input/keyboard';
 import type { SlotPress } from './input/keyboard';
-import { effectiveCodeForSlot, keyLabels } from './input/inputMap';
+import { effectiveCodeForSlot, keyLabeller, labelForCode } from './input/inputMap';
 import { GameAudio } from './audio/sound';
 import { TouchInput, isTouchDevice } from './input/touch';
 import type { Effect } from './render/effects';
@@ -20,6 +20,7 @@ import { fallY, renderBackground, renderFrame, pruneEffects } from './render/ren
 import type { DebugInfo, RenderState, VisibleTrial } from './render/renderer';
 import { LobbyUI, downloadRecord } from './ui/lobby';
 import { PressAllGate } from './ui/pressAllGate';
+import { ControlsUI } from './ui/controls';
 import { hashString, mulberry32 } from './core/rng';
 
 type AppState = 'lobby' | 'armed' | 'countdown' | 'running' | 'complete';
@@ -42,7 +43,7 @@ export class App {
 
   private idleClock: RippleClock;
   private layout: Layout;
-  private labels = new Map<string, string>();
+  private labelFor: (code: string) => string = (code) => labelForCode(code);
   /** slotKey -> display label under the current mode. */
   private slotLabels = new Map<string, string>();
 
@@ -50,6 +51,7 @@ export class App {
   private readonly touch: TouchInput;
   private readonly mobile = isTouchDevice();
   private readonly lobby: LobbyUI;
+  private readonly controls: ControlsUI;
   private gate: PressAllGate | null = null;
 
   private readonly identifier: string;
@@ -97,9 +99,43 @@ export class App {
     this.lobby.onModeChange = () => this.refreshLayout();
     this.lobby.onReady = () => this.enterArmed();
 
-    this.keyboard = new KeyboardInput(cfg);
+    this.controls = new ControlsUI(cfg, this.mobile);
+    this.controls.onChange = () => this.refreshLayout();
+    this.keyboard = new KeyboardInput(this.controls.bindings);
     this.keyboard.attach();
-    this.audio = new GameAudio(cfg);
+    this.controls.onCapture = (capturing) => (this.keyboard.suspended = capturing);
+
+    const audioPrefs = loadAudioPrefs();
+    this.audio = new GameAudio(cfg, audioPrefs);
+    this.audio.setMusicClock(this.idleClock, 'lobby');
+    this.lobby.wireAudio(audioPrefs);
+    let lastSfx = audioPrefs.sfxVolume;
+    let lastPreviewAt = -Infinity;
+    this.lobby.onAudioChange = (prefs) => {
+      // Slider/toggle input is a user gesture, so the context may start here.
+      this.audio.ensureStarted();
+      this.audio.setPrefs(prefs);
+      // Moving the effects slider auditions a random score sound
+      // (throttled so a drag doesn't machine-gun cues).
+      if (prefs.sfxVolume !== lastSfx) {
+        lastSfx = prefs.sfxVolume;
+        const now = performance.now();
+        if (now - lastPreviewAt > 180) {
+          lastPreviewAt = now;
+          this.audio.previewEffect();
+        }
+      }
+    };
+    // Music unmuted in an earlier session starts on the first gesture.
+    const firstGesture = (): void => {
+      this.audio.ensureStarted();
+      window.removeEventListener('pointerdown', firstGesture, true);
+      window.removeEventListener('keydown', firstGesture, true);
+    };
+    if (!audioPrefs.musicMuted) {
+      window.addEventListener('pointerdown', firstGesture, true);
+      window.addEventListener('keydown', firstGesture, true);
+    }
     this.keyboard.setListener((press) => this.routePress(press));
     this.touch = new TouchInput(el('touch-buttons'));
     this.touch.setListener((press) => this.routePress(press));
@@ -134,8 +170,9 @@ export class App {
     });
 
     this.layout = this.computeCurrentLayout();
-    void keyLabels(cfg).then((labels) => {
-      this.labels = labels;
+    void keyLabeller().then((labelFor) => {
+      this.labelFor = labelFor;
+      this.controls.setLabeller(labelFor);
       this.rebuildSlotLabels();
       this.redrawBackground();
     });
@@ -161,18 +198,33 @@ export class App {
       canvas.style.height = `${h}px`;
       canvas.getContext('2d')!.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
-    return computeLayout(w, h, this.currentModeSlots());
+    return computeLayout(w, h, this.currentModeSlots(), this.panelInset());
+  }
+
+  /**
+   * Width covered by the left-docked menu/end panel, so the finger columns
+   * (and their key hints) stay visible beside it. 0 when no panel is shown
+   * or the panel is centered (narrow screens).
+   */
+  private panelInset(): number {
+    if (this.state !== 'lobby' && this.state !== 'complete') return 0;
+    if (window.innerWidth <= 700) return 0;
+    const panel = el(this.state === 'lobby' ? 'lobby' : 'complete');
+    if (panel.classList.contains('hidden')) return 0;
+    return Math.ceil(panel.getBoundingClientRect().right + 12);
   }
 
   private refreshLayout(): void {
     this.layout = this.computeCurrentLayout();
     // Mode-aware bindings: single-hand modes put the thumb on the spacebar.
-    this.keyboard.setMode(this.lobby.getMode());
-    // Idle attract rain follows the selected speed.
+    this.keyboard.setMode(this.lobby.getMode(), this.controls.bindings);
+    // Idle attract rain (and the music beat) follows the selected speed.
     const idlePeriod = periodOf(this.lobby.getMode(), this.cfg);
     if (this.idleClock.periodMs !== idlePeriod) {
       this.idleClock = new RippleClock(performance.now(), 1000 / idlePeriod);
+      if (this.state !== 'running' && this.state !== 'countdown') this.audio.setMusicClock(this.idleClock, 'lobby');
     }
+    if (this.state === 'lobby' || this.state === 'complete') this.showIdleHud();
     this.rebuildSlotLabels();
     this.redrawBackground();
     this.touch.reflow(this.layout);
@@ -181,11 +233,20 @@ export class App {
   /** Display labels per slot for the current mode ('_' for the spacebar). */
   private rebuildSlotLabels(): void {
     const mode = this.lobby.getMode();
+    const bindings = this.controls.bindings;
     this.slotLabels = new Map();
     for (const slot of this.layout.orderedSlots) {
-      const code = effectiveCodeForSlot(this.cfg, mode, slot);
-      this.slotLabels.set(slotKey(slot), this.labels.get(code) ?? code);
+      this.slotLabels.set(slotKey(slot), this.labelFor(effectiveCodeForSlot(bindings, mode, slot)));
     }
+  }
+
+  /**
+   * Outside runs the HUD shows the cumulative score of every run kept in
+   * this browser and 0/N for the selected mode's trial count.
+   */
+  private showIdleHud(): void {
+    el('hud-score').textContent = String(cumulativeScore());
+    el('hud-progress').textContent = `0/${this.lobby.plannedTrials}`;
   }
 
   private redrawBackground(): void {
@@ -200,6 +261,7 @@ export class App {
     this.controller = null;
     this.runClock = null;
     this.audio.stopRun();
+    this.audio.setMusicClock(this.idleClock, 'lobby');
     this.keyboard.captureKeys = false;
     this.effects.length = 0;
     this.destroyed.clear();
@@ -208,8 +270,8 @@ export class App {
     this.lobby.show(true);
     this.lobby.renderPastRuns();
     el('armed').classList.add('hidden');
+    el('restart').classList.add('hidden');
     el('countdown').classList.add('hidden');
-    el('hud').classList.add('hidden');
     el('complete').classList.add('hidden');
     this.touch.show(false);
     this.refreshLayout();
@@ -225,7 +287,7 @@ export class App {
     el('gate-hint').textContent =
       mode.chordSize > 1
         ? 'tip: hold several keys at once — if some don’t light up, your keyboard may drop chord presses'
-        : 'press every key once to begin';
+        : '';
     if (this.mobile) {
       this.touch.build(this.currentModeSlots(), this.cfg, this.layout);
       this.touch.show(true);
@@ -278,6 +340,7 @@ export class App {
       score: 0,
       results: [],
       rawPresses: [],
+      keyBindings: this.mobile ? undefined : this.controls.bindings,
     };
     saveProfile({
       identifier: this.identifier,
@@ -287,26 +350,29 @@ export class App {
 
     this.state = 'countdown';
     el('armed').classList.add('hidden');
+    el('restart').classList.add('hidden');
     el('complete').classList.add('hidden');
     el('countdown').classList.remove('hidden');
+    el('hud-score').textContent = '0';
+    el('hud-progress').textContent = `0/${this.trials.length}`;
 
     // Reached via a key/tap gesture, so the AudioContext may start here.
+    this.refreshLayout(); // panel gone: columns back to full width
     this.audio.ensureStarted();
     this.audio.startRun(this.runClock);
+    this.audio.setMusicClock(this.runClock, 'game');
   }
 
   private startRun(): void {
     this.state = 'running';
     el('countdown').classList.add('hidden');
-    el('hud').classList.remove('hidden');
-    el('hud-score').textContent = '0';
-    el('hud-progress').textContent = `0/${this.trials.length}`;
   }
 
-  private finishRun(aborted: boolean): void {
+  private finishRun(aborted: boolean, title?: string): void {
     if (!this.controller || !this.runRecord) return;
     this.state = 'complete';
     this.audio.stopRun();
+    this.audio.setMusicClock(this.idleClock, 'lobby');
     this.controller.finalize();
 
     this.runRecord.aborted = aborted;
@@ -317,13 +383,15 @@ export class App {
     saveRun(this.runRecord);
 
     const hasData = this.runRecord.results.length > 0;
-    el('hud').classList.add('hidden');
+    this.showIdleHud();
     el('complete').classList.remove('hidden');
-    el('complete-title').textContent = aborted ? 'run interrupted' : 'run complete';
+    el('restart').classList.remove('hidden');
+    this.refreshLayout();
+    el('complete-title').textContent = title ?? (aborted ? 'run interrupted' : 'run complete');
     el('complete-score').textContent = `${this.controller.score} pts`;
     el('complete-detail').textContent =
-      `${this.controller.results.length} object records over ` +
-      `${new Set(this.controller.results.map((r) => r.trial)).size} drops`;
+      `${new Set(this.controller.results.map((r) => r.trial)).size} × ` +
+      `${this.controller.results.length} presses`;
     el('complete-saved').textContent = hasData
       ? 'data kept in this browser — not saved to file yet'
       : 'no completed trials — nothing to save';
@@ -556,10 +624,14 @@ export class App {
 
     if (this.state === 'running' && this.controller) {
       this.controller.update(now);
+      // Checked here rather than inside controller callbacks so the run is
+      // never finalized mid-update; a press-driven drop lands next frame.
+      const fail = this.cfg.run.failScore;
+      if (fail !== null && !this.runRecord?.mode.noSurrender && this.controller.score <= fail) {
+        this.finishRun(true, 'out of points');
+      }
     }
-    if (this.state === 'running' || this.state === 'countdown') {
-      this.audio.update(now);
-    }
+    this.audio.update(now);
 
     pruneEffects(this.effects, now, this.cfg);
     renderFrame(this.fxCtx, this.cfg, this.buildRenderState(now));

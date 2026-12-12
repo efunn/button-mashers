@@ -34,6 +34,11 @@ export interface ModeSelection {
   difficulty: Difficulty;
   /** Key of config.speeds: the period between objects (franticness). */
   speed: string;
+  /**
+   * No-surrender: the run never auto-ends at run.failScore; it always plays
+   * to the last drop (other aborts — Escape, tab switch, stall — still apply).
+   */
+  noSurrender?: boolean;
 }
 
 /** One pregenerated trial (one ripple cycle). */
@@ -105,4 +110,16 @@ export interface RunRecord {
   score: number;
   results: TrialResult[];
   rawPresses: PressEvent[];
+  /** Key bindings in effect for the run (localStorage only, not in the CSV). */
+  keyBindings?: KeyBindings;
+}
+
+/**
+ * Finger -> key bindings (KeyboardEvent.code). `keys` are used as-is in
+ * ten-finger mode; in single-hand modes the played hand's thumb moves to
+ * `singleHandThumbKey` when it is set (null = keep the hand's thumb key).
+ */
+export interface KeyBindings {
+  keys: Record<Hand, Record<Finger, string>>;
+  singleHandThumbKey: string | null;
 }

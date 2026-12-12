@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { buildCodeMap, buildEffectiveCodeMap, effectiveCodeForSlot } from '../src/input/inputMap';
+import { bindingsFromConfig, buildCodeMap, buildEffectiveCodeMap, effectiveCodeForSlot } from '../src/input/inputMap';
 import { mode, testConfig } from './helpers';
 
-const cfg = testConfig();
+const cfg = bindingsFromConfig(testConfig());
 
 describe('effective key mapping (spacebar thumbs)', () => {
   it('both-hands mode keeps the configured thumb keys', () => {
@@ -37,9 +37,15 @@ describe('effective key mapping (spacebar thumbs)', () => {
   });
 
   it('respects a custom singleHandThumbKey', () => {
-    const custom = testConfig();
-    custom.modes.singleHandThumbKey = 'KeyB';
+    const custom = { ...cfg, singleHandThumbKey: 'KeyB' };
     const map = buildEffectiveCodeMap(custom, mode({ hands: 'left' }));
     expect(map.get('KeyB')).toEqual({ hand: 'l', finger: 't' });
+  });
+
+  it('v/n variant (no single-hand thumb key) keeps V/N as the thumbs', () => {
+    const vn = { ...cfg, singleHandThumbKey: null };
+    const map = buildEffectiveCodeMap(vn, mode({ hands: 'left' }));
+    expect(map.get('KeyV')).toEqual({ hand: 'l', finger: 't' });
+    expect(map.has('Space')).toBe(false);
   });
 });

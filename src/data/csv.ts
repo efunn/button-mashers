@@ -64,6 +64,7 @@ export function csvFilename(opts: {
     modeTag(opts.mode),
     opts.mode.difficulty,
     opts.mode.speed,
+    ...(opts.mode.noSurrender ? ['ns'] : []),
     stamp,
     ...(opts.aborted ? ['aborted'] : []),
   ].join('_') + '.csv';

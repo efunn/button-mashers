@@ -37,6 +37,8 @@ export function computeLayout(
   width: number,
   height: number,
   slots: FingerSlot[],
+  /** Pixels on the left covered by a menu panel; columns center in the rest. */
+  leftInset = 0,
 ): Layout {
   const orderedSlots = orderSlotsForDisplay(slots);
   const twoHands = orderedSlots.some((s) => s.hand === 'l') && orderedSlots.some((s) => s.hand === 'r');
@@ -47,8 +49,9 @@ export function computeLayout(
 
   // Columns: even spacing; in two-handed mode the fingers pack tighter and
   // the thumbs sit 1.5 finger-spacings apart (0.5 extra beyond normal).
-  const margin = Math.max(28, width * 0.06);
-  const usable = width - 2 * margin;
+  const areaWidth = width - leftInset;
+  const margin = Math.max(28, areaWidth * 0.06);
+  const usable = areaWidth - 2 * margin;
   const gapUnits = twoHands ? 0.5 : 0;
   const n = orderedSlots.length;
   const spacing = usable / Math.max(1, n - 1 + gapUnits);
@@ -58,7 +61,7 @@ export function computeLayout(
   // Center single groups / narrow sets rather than stretching to full width.
   const maxSpacing = Math.min(spacing, twoHands ? 80 : 110);
   const totalSpan = maxSpacing * (n - 1 + gapUnits);
-  cursor = (width - totalSpan) / 2;
+  cursor = leftInset + (areaWidth - totalSpan) / 2;
   let prevHand: Hand | null = null;
   for (const slot of orderedSlots) {
     if (prevHand !== null && slot.hand !== prevHand) cursor += maxSpacing * gapUnits;

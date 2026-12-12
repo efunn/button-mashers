@@ -1,7 +1,7 @@
-import type { GameConfig } from '../config/types';
 import type { FingerSlot, ModeSelection } from '../core/types';
 import { slotKey } from '../core/types';
 import { buildCodeMap, buildEffectiveCodeMap } from './inputMap';
+import type { KeyBindings } from './inputMap';
 import { normalizeTimestamp } from '../core/run';
 
 export interface SlotPress {
@@ -25,6 +25,7 @@ export class KeyboardInput {
   captureKeys = false;
 
   private readonly onKeyDown = (e: KeyboardEvent): void => {
+    if (this.suspended) return;
     const slot = this.codeMap.get(e.code);
     if (!slot) return;
     if (this.captureKeys) e.preventDefault();
@@ -44,16 +45,21 @@ export class KeyboardInput {
     this.heldSlots.clear();
   };
 
-  constructor(private readonly cfg: GameConfig) {
-    this.codeMap = buildCodeMap(cfg);
+  /** When true, all game-key handling is suspended (controls rebinding). */
+  suspended = false;
+
+  constructor(private bindings: KeyBindings) {
+    this.codeMap = buildCodeMap(bindings);
   }
 
   /**
-   * Rebind for a mode: single-hand modes put the played thumb on the
-   * spacebar (the replaced key becomes unmapped).
+   * Rebind for a mode (and optionally new bindings): single-hand modes put
+   * the played thumb on the single-hand thumb key, if one is bound (the
+   * replaced key becomes unmapped).
    */
-  setMode(mode: ModeSelection): void {
-    this.codeMap = buildEffectiveCodeMap(this.cfg, mode);
+  setMode(mode: ModeSelection, bindings: KeyBindings = this.bindings): void {
+    this.bindings = bindings;
+    this.codeMap = buildEffectiveCodeMap(bindings, mode);
     this.heldSlots.clear();
   }
 

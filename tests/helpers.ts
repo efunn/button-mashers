@@ -13,7 +13,7 @@ export function testConfig(overrides?: Partial<GameConfig>): GameConfig {
       hard: { reactionTimesMs: [150, 225, 300, 400, 500] },
       eight: { reactionTimesMs: [200, 250, 300, 350, 400, 450, 500, 550] },
     },
-    run: { targetTrialCount: 150, trialCountBounds: [120, 200] },
+    run: { targetTrialCount: 150, trialCountBounds: [120, 200], failScore: null },
     scoring: { correct: 3, wrongFinger: 1, earlyLate: 0, noPress: -1, excessPress: -1 },
     keys: {
       l: { l: 'KeyQ', r: 'KeyW', m: 'KeyE', i: 'KeyR', t: 'KeyV' },

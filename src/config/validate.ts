@@ -95,6 +95,8 @@ export function validateConfig(raw: unknown): GameConfig {
   const runOut = {
     targetTrialCount: num(run, 'run', 'targetTrialCount', { min: 1 }),
     trialCountBounds: [bounds[0], bounds[1]] as [number, number],
+    // Optional; null disables the early end. Defaults to -10.
+    failScore: run.failScore === undefined ? -10 : run.failScore === null ? null : num(run, 'run', 'failScore'),
   };
 
   const scoring = req(root.scoring, 'scoring');
@@ -172,7 +174,7 @@ export function validateConfig(raw: unknown): GameConfig {
   };
 
   // Optional block: defaults keep older configs valid.
-  const audioOut = { masterVolume: 0.5 };
+  const audioOut = { masterVolume: 1 };
   if (root.audio !== undefined) {
     const audio = req(root.audio, 'audio');
     audioOut.masterVolume = num(audio, 'audio', 'masterVolume', { min: 0, max: 1 });

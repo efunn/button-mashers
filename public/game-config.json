@@ -34,7 +34,8 @@
 
   "run": {
     "targetTrialCount": 100, // fixed across speeds; rounds up to the nearest counterbalanced multiple
-    "trialCountBounds": [80, 140]
+    "trialCountBounds": [80, 140],
+    "failScore": -10 // run ends early (saved as aborted) once the score reaches this; null = never
   },
 
   // correct/wrong apply inside the window; earlyLate to mistimed presses;
@@ -76,9 +77,10 @@
     "mobile": { "fingers": 4, "maxChord": 2 }
   },
 
-  // Synthesized cues: a low pulse at each crossing and per-outcome score
-  // cues (no background track). Set masterVolume to 0 to disable.
+  // Synthesized audio: effects (crossing pulse + score cues) and a demo
+  // music loop locked to the drop clock. Players set effects/music volume in
+  // the menu; masterVolume scales both. Set it to 0 to disable all audio.
   "audio": {
-    "masterVolume": 0.5
+    "masterVolume": 1
   }
 }

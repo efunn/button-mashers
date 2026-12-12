@@ -25,6 +25,11 @@ export interface RunConfig {
   targetTrialCount: number;
   /** [min, max] acceptable total trial counts after counterbalancing. */
   trialCountBounds: [number, number];
+  /**
+   * The run ends early once its score falls to this value or below
+   * (saved as aborted). null disables.
+   */
+  failScore: number | null;
 }
 
 export interface ScoringConfig {
@@ -57,7 +62,10 @@ export interface ModesConfig {
 }
 
 export interface AudioConfig {
-  /** 0 disables audio entirely. */
+  /**
+   * Overall gain above the player's effects/music sliders; 0 disables audio
+   * entirely (silent data collection).
+   */
   masterVolume: number;
 }
 

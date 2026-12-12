@@ -34,8 +34,10 @@ host. If your host allows custom headers, add
 2. Pick hands (left/right/both), fingers per hand (3/4/5), objects per drop
    (1 = single, 2–3 = chords, always within one hand), speed
    (slow/fast/extreme — how often objects fall), and difficulty. The
-   projected run length is shown below the selectors.
-3. **Ready → press all to start**: every mapped key must be pressed once; in
+   READY button shows the projected run as `drops× [duration]`, e.g.
+   `100× [1m 40s]`. The top-right HUD is always visible: outside a run it
+   shows the cumulative score of every run kept in this browser and `0/N`.
+3. **Ready → press all to start**: every bound key must be pressed once; in
    chord modes, also hold several keys together — if some don't light up,
    the keyboard is dropping chord presses (see *Keyboard rollover* below).
 4. A countdown synced to the falling rhythm starts the run. During gameplay
@@ -45,11 +47,13 @@ host. If your host allows custom headers, add
    the completion screen — **CSV export is manual** (the *save csv* button
    there, or later from the lobby's *past runs* list). Nothing downloads
    automatically.
-6. Pressing all keys on the completion screen immediately starts another
+6. The completion screen (`drops × presses`, score) shows *press all to
+   start* at the top: pressing every key again immediately starts another
    run with the same settings (endless continuation); every run is kept
    separately in past runs.
 
-Keys (physical positions, so non-QWERTY layouts use the same fingers):
+Default keys (physical positions, so non-QWERTY layouts use the same
+fingers):
 
 | hand  | little | ring | middle | index | thumb |
 | ----- | ------ | ---- | ------ | ----- | ----- |
@@ -58,18 +62,28 @@ Keys (physical positions, so non-QWERTY layouts use the same fingers):
 
 In single-hand modes the played hand's thumb moves to the **spacebar**
 (shown as `_` in the key hints); V/N stay the thumbs in ten-finger mode.
+The desktop menu's **controls** section rebinds keys per player (stored in
+`localStorage`): presets *default* (as above) and *v / n* (thumbs stay on
+V/N in single-hand modes too), or *custom* — on the drawn keyboard, click a coloured key, then
+press or click its new key (a key already in use swaps; Escape and \` can't be bound). The CSV is
+finger-based, so bindings don't change the data; the run record in
+`localStorage` keeps the bindings used.
 3-finger mode uses index/middle/ring (W-E-R / U-I-O); 4-finger uses the
 non-thumb four (Q-W-E-R / U-I-O-P). Mobile devices get a touch demo
 (3/4/5-finger, 4 by default, chords capped at 2; 5-finger puts the thumb on
 a full-width button beneath the four fingers); it demos the mechanics but is
 not intended for serious collection.
 
-Synthesized audio cues (a low pulse at each line crossing and per-outcome
-score sounds — no background track, so feel free to play your own music)
-accompany runs; set `audio.masterVolume` to 0 in the config for silent
-collection.
+Audio is fully synthesized. **Effects** (a low pulse at each line crossing
+and per-outcome score sounds; 50% by default; moving its slider auditions a random score sound) and **music** (a demo loop
+whose beat lands on every band crossing — sparse and dark in the menu,
+fuller in-game; muted by default) have their own
+sliders in the menu, stored per browser. `audio.masterVolume` in the config
+scales both; set it to 0 for silent collection.
 
-Escape aborts a run at any time and returns to the lobby. Switching away
+A run also ends by itself ("out of points", saved as aborted) once its
+score reaches `run.failScore` (default −10), unless **no surrender** is
+turned on in the menu — then every run plays to the last drop. Escape aborts a run at any time and returns to the lobby. Switching away
 from the tab (or any freeze longer than ~0.6 s) also aborts: frozen frames
 are scientifically void, so the partial data is saved with an `aborted`
 flag instead of pausing. Append `?ignore-hidden` to the URL to disable the
@@ -112,7 +126,8 @@ trial number), plus one row per **excess press** (`target_finger` = `x`),
 so a spammed trial can have more rows than its chord size. Filter
 `target_finger != 'x'` for the per-object view. The points column sums to
 the run score. Filename:
-`bm_<id>[_<nickname>]_<hands><fingers>f<objects>o_<difficulty>_<speed>_<timestamp>[_aborted].csv`
+`bm_<id>[_<nickname>]_<hands><fingers>f<objects>o_<difficulty>_<speed>[_ns]_<timestamp>[_aborted].csv`
+(`ns` = no-surrender run)
 
 | column           | meaning                                                                   |
 | ---------------- | ------------------------------------------------------------------------- |
@@ -160,8 +175,8 @@ covered by `npm test`.
 | `src/core/` | Experiment logic: clock, trial generation/counterbalancing, game control (latch, scoring, resolve), chord reconciliation. No DOM. |
 | `src/render/` | Canvas drawing only: layout geometry, backdrop, falling bands/objects, crosshairs, effects. Reads a snapshot; never mutates game state. |
 | `src/input/` | Keyboard (`event.code` → finger slot) and mobile touch buttons. |
-| `src/ui/`, `src/app.ts` | Lobby, press-all gate, and the top-level state machine. |
-| `src/audio/` | Synthesized WebAudio cues. |
+| `src/ui/`, `src/app.ts` | Lobby (incl. sound + controls sections), press-all gate, and the top-level state machine. |
+| `src/audio/` | Synthesized WebAudio effects and the clock-locked music loop. |
 | `src/data/` | Participant ID, `localStorage` store, CSV + filename. |
 | `src/config/` | Config types, JSONC loader, validator. |
 | `public/game-config.json` | The experiment config (see [docs/config-reference.md](docs/config-reference.md)). |
