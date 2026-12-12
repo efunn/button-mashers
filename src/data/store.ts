@@ -73,7 +73,8 @@ export function cumulativeScore(): number {
 const CONTROLS_KEY = 'bm:controls';
 const AUDIO_KEY = 'bm:audio';
 
-export type ControlsPreset = 'default' | 'vn' | 'custom';
+/** 'vn' may appear in data saved by early v0.2.2 builds; it loads as default. */
+export type ControlsPreset = 'default' | 'custom' | 'vn';
 
 export interface StoredControls {
   preset: ControlsPreset;

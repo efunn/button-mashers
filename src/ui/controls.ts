@@ -1,8 +1,8 @@
 import type { GameConfig } from '../config/types';
-import type { Finger, Hand, KeyBindings } from '../core/types';
+import type { Finger, Hand, KeyBindings, ModeSelection } from '../core/types';
+import { activeSlots } from '../core/trialGen';
 import { bindingsFromConfig, describeSlot } from '../input/inputMap';
 import { loadControls, saveControls } from '../data/store';
-import type { ControlsPreset } from '../data/store';
 
 function el<T extends HTMLElement>(id: string): T {
   const node = document.getElementById(id);
@@ -10,8 +10,8 @@ function el<T extends HTMLElement>(id: string): T {
   return node as T;
 }
 
-/** A rebindable cell: one finger slot, or the single-hand thumb key. */
-type CellId = `${Hand}.${Finger}` | 'one';
+/** A rebindable cell: one finger slot. */
+type CellId = `${Hand}.${Finger}`;
 
 /** Display order: left little→thumb, right thumb→little (as on the keyboard). */
 const ROWS: { hand: Hand; fingers: Finger[] }[] = [
@@ -37,42 +37,44 @@ const ON_BOARD = new Set(KEYBOARD.flatMap((r) => r.keys.map((k) => (Array.isArra
 /** Keys that can never be bound (abort and debug toggle). */
 const RESERVED = new Set(['Escape', 'Backquote']);
 
-function cloneBindings(b: KeyBindings): KeyBindings {
-  return { keys: { l: { ...b.keys.l }, r: { ...b.keys.r } }, singleHandThumbKey: b.singleHandThumbKey };
+type Keys = KeyBindings['keys'];
+
+function cloneKeys(k: Keys): Keys {
+  return { l: { ...k.l }, r: { ...k.r } };
 }
 
 /**
- * Desktop "controls" section: presets (default = config keys with the
- * one-hand thumb on the spacebar; v/n = thumbs always V/N) plus arbitrary
- * rebinding. Click a key cell, then press the new key; a key already in use
- * swaps with the edited cell. Persisted in localStorage.
+ * Desktop "controls" section: a drawn keyboard showing each finger's key.
+ * Click a coloured key to pick up that finger, then press (or click) its
+ * new key; a key already in use swaps. Every finger keeps its own key in
+ * every mode; in one-hand modes the config's single-hand thumb key (Space)
+ * also presses the played thumb, shown dashed. Keys the selected mode
+ * doesn't play are dimmed. "reset" returns to the config's keys.
+ * Persisted in localStorage.
  */
 export class ControlsUI {
-  private preset: ControlsPreset;
-  private custom: KeyBindings;
+  /** null = the config's default keys. */
+  private custom: Keys | null = null;
   private capturing: CellId | null = null;
   private readonly grid = el<HTMLElement>('key-grid');
+  private readonly resetBtn = el<HTMLButtonElement>('controls-reset');
   private label: (code: string) => string = (c) => c;
+  /** The lobby's current mode: keys it doesn't use are drawn dimmed. */
+  private mode: ModeSelection | null = null;
   onChange: ((b: KeyBindings) => void) | null = null;
   /** Fired when key capture starts/stops (game keys must be ignored). */
   onCapture: ((capturing: boolean) => void) | null = null;
 
   constructor(private readonly cfg: GameConfig, mobile: boolean) {
     const stored = loadControls();
-    this.preset = stored?.preset ?? 'default';
-    this.custom = stored?.bindings && this.valid(stored.bindings)
-      ? cloneBindings(stored.bindings)
-      : bindingsFromConfig(cfg);
-    if (this.preset === 'custom' && !(stored?.bindings && this.valid(stored.bindings))) this.preset = 'default';
+    if (stored?.preset === 'custom' && stored.bindings && this.valid(stored.bindings.keys)) {
+      this.custom = cloneKeys(stored.bindings.keys);
+    }
 
     el<HTMLElement>('controls-wrap').classList.toggle('hidden', mobile);
-
-    const seg = el<HTMLElement>('sel-controls');
-    seg.addEventListener('click', (e) => {
-      const btn = (e.target as HTMLElement).closest('button');
-      if (!btn?.dataset.value) return;
+    this.resetBtn.addEventListener('click', () => {
       this.cancelCapture();
-      this.preset = btn.dataset.value as ControlsPreset;
+      this.custom = null;
       this.commit();
     });
 
@@ -84,14 +86,14 @@ export class ControlsUI {
   }
 
   get bindings(): KeyBindings {
-    if (this.preset === 'custom') return cloneBindings(this.custom);
     const b = bindingsFromConfig(this.cfg);
-    if (this.preset === 'vn') b.singleHandThumbKey = null;
+    if (this.custom) b.keys = cloneKeys(this.custom);
     return b;
   }
 
-  get isCapturing(): boolean {
-    return this.capturing !== null;
+  setMode(mode: ModeSelection): void {
+    this.mode = mode;
+    this.render();
   }
 
   setLabeller(label: (code: string) => string): void {
@@ -99,53 +101,51 @@ export class ControlsUI {
     this.render();
   }
 
-  /** Stored custom bindings must bind 11 distinct codes (or 10 + none). */
-  private valid(b: KeyBindings): boolean {
+  /** Drop any picked-up finger (e.g. when the menu closes). */
+  cancelCapture(): void {
+    if (this.capturing !== null) this.endCapture();
+  }
+
+  /** Stored custom keys must bind 10 distinct codes. */
+  private valid(keys: Keys): boolean {
     try {
-      const codes: string[] = [];
-      for (const { hand, fingers } of ROWS) {
-        for (const f of fingers) {
-          const c = b.keys[hand][f];
-          if (typeof c !== 'string' || c === '') return false;
-          codes.push(c);
-        }
-      }
-      if (b.singleHandThumbKey !== null) {
-        if (typeof b.singleHandThumbKey !== 'string') return false;
-        codes.push(b.singleHandThumbKey);
-      }
-      return new Set(codes).size === codes.length;
+      const codes = this.allCells().map((id) => this.getCode(keys, id));
+      return codes.every((c) => typeof c === 'string' && c !== '') && new Set(codes).size === codes.length;
     } catch {
       return false;
     }
   }
 
-  private getCode(b: KeyBindings, id: CellId): string | null {
-    if (id === 'one') return b.singleHandThumbKey;
-    const [hand, finger] = id.split('.') as [Hand, Finger];
-    return b.keys[hand][finger];
+  private split(id: CellId): [Hand, Finger] {
+    return id.split('.') as [Hand, Finger];
   }
 
-  private setCode(b: KeyBindings, id: CellId, code: string | null): void {
-    if (id === 'one') {
-      b.singleHandThumbKey = code;
-      return;
-    }
-    const [hand, finger] = id.split('.') as [Hand, Finger];
-    b.keys[hand][finger] = code!;
+  private getCode(keys: Keys, id: CellId): string {
+    const [hand, finger] = this.split(id);
+    return keys[hand][finger];
   }
 
   private cellName(id: CellId): string {
-    if (id === 'one') return 'one-hand thumb';
-    const [hand, finger] = id.split('.') as [Hand, Finger];
+    const [hand, finger] = this.split(id);
     return describeSlot({ hand, finger });
   }
 
   private allCells(): CellId[] {
     const ids: CellId[] = [];
     for (const { hand, fingers } of ROWS) for (const f of fingers) ids.push(`${hand}.${f}`);
-    ids.push('one');
     return ids;
+  }
+
+  /** The played thumb in a one-hand mode (the extra thumb key's finger). */
+  private playedThumb(): CellId | null {
+    if (!this.mode || this.mode.hands === 'both') return null;
+    return this.mode.hands === 'left' ? 'l.t' : 'r.t';
+  }
+
+  /** Fingers the selected mode plays (all of them before a mode is known). */
+  private usedCells(): Set<CellId> {
+    if (!this.mode) return new Set(this.allCells());
+    return new Set(activeSlots(this.mode, this.cfg).map((s) => `${s.hand}.${s.finger}` as CellId));
   }
 
   private startCapture(id: CellId): void {
@@ -153,11 +153,6 @@ export class ControlsUI {
     (document.activeElement as HTMLElement | null)?.blur();
     this.onCapture?.(true);
     this.render();
-  }
-
-  /** Drop any picked-up finger (e.g. when the menu closes). */
-  cancelCapture(): void {
-    if (this.capturing !== null) this.endCapture();
   }
 
   private endCapture(): void {
@@ -173,38 +168,30 @@ export class ControlsUI {
     e.stopPropagation();
     if (e.repeat) return;
     if (e.code === 'Escape') return this.endCapture();
-    if (e.code === 'Backspace' || e.code === 'Delete') {
-      if (id !== 'one') return this.endCapture();
-      return this.assign(id, null);
-    }
     // Unbindable keys are ignored; the finger stays picked up.
     if (RESERVED.has(e.code) || e.code === '') return;
     this.assign(id, e.code);
   }
 
-  /** Bind `code` to a cell; a cell already holding it takes the old code. */
-  private assign(id: CellId, code: string | null): void {
-    const b = this.bindings;
-    const old = this.getCode(b, id);
-    if (code !== null) {
-      const other = this.allCells().find((c) => c !== id && this.getCode(b, c) === code);
-      if (other) {
-        // Giving a "none" one-hand thumb a finger's key would leave that
-        // finger unbound: ignore it, the thumb stays picked up.
-        if (old === null && other !== 'one') return;
-        this.setCode(b, other, old);
-      }
+  /** Bind `code` to a finger; a finger already holding it takes the old key. */
+  private assign(id: CellId, code: string): void {
+    const keys = cloneKeys(this.bindings.keys);
+    const old = this.getCode(keys, id);
+    const other = this.allCells().find((c) => c !== id && this.getCode(keys, c) === code);
+    const [hand, finger] = this.split(id);
+    if (other) {
+      const [oh, of] = this.split(other);
+      keys[oh][of] = old;
     }
-    this.setCode(b, id, code);
-    this.custom = b;
-    this.preset = 'custom';
+    keys[hand][finger] = code;
+    this.custom = keys;
     this.capturing = null;
     this.onCapture?.(false);
     this.commit();
   }
 
   private commit(): void {
-    saveControls({ preset: this.preset, bindings: this.custom });
+    saveControls(this.custom ? { preset: 'custom', bindings: this.bindings } : { preset: 'default' });
     this.render();
     this.onChange?.(this.bindings);
   }
@@ -220,22 +207,25 @@ export class ControlsUI {
   }
 
   private render(): void {
-    for (const btn of el<HTMLElement>('sel-controls').querySelectorAll('button')) {
-      btn.classList.toggle('active', btn.dataset.value === this.preset);
-    }
+    this.resetBtn.disabled = this.custom === null;
     const b = this.bindings;
     const owners = new Map<string, CellId>();
-    for (const id of this.allCells()) {
-      const code = this.getCode(b, id);
-      if (code !== null) owners.set(code, id);
-    }
-    const style = (btn: HTMLButtonElement, id: CellId | undefined): void => {
-      if (!id) return;
-      const [hand, finger] = id === 'one' ? [null, 't' as Finger] : (id.split('.') as [Hand, Finger]);
+    for (const id of this.allCells()) owners.set(this.getCode(b.keys, id), id);
+    const used = this.usedCells();
+    // One-hand modes: the extra thumb key (Space) presses the played thumb
+    // too, unless some finger is bound to it directly.
+    const thumb = this.playedThumb();
+    const alias = thumb && b.singleHandThumbKey && !owners.has(b.singleHandThumbKey) ? b.singleHandThumbKey : null;
+
+    const style = (btn: HTMLButtonElement, id: CellId, isAlias = false): void => {
+      const [hand, finger] = this.split(id);
+      // Bound but not played in the selected mode (the idle hand, unused
+      // fingers): still rebindable, but dimmed.
+      btn.classList.toggle('inactive', !used.has(id));
       btn.style.setProperty('--finger-color', this.cfg.visuals.fingerColors[finger]);
-      btn.classList.add('bound', hand ? this.cfg.visuals.handShapes[hand] : 'one-hand');
-      btn.classList.toggle('capturing', this.capturing === id);
-      btn.title = this.cellName(id);
+      btn.classList.add('bound', isAlias ? 'one-hand' : this.cfg.visuals.handShapes[hand]);
+      btn.classList.toggle('capturing', !isAlias && this.capturing === id);
+      btn.title = isAlias ? `${this.cellName(id)} (also)` : this.cellName(id);
     };
 
     this.grid.innerHTML = '';
@@ -251,8 +241,12 @@ export class ControlsUI {
         btn.className = 'kb-key';
         btn.style.width = `calc(${(width / KEYBOARD_UNITS) * 100}% - 3px)`;
         btn.textContent = code === 'Space' ? 'space' : this.label(code);
-        const owner = owners.get(code);
-        style(btn, owner);
+        let owner = owners.get(code);
+        if (owner) style(btn, owner);
+        else if (code === alias && thumb) {
+          style(btn, thumb, true);
+          owner = thumb; // clicking the extra key picks up the thumb itself
+        }
         if (RESERVED.has(code)) btn.classList.add('reserved');
         btn.addEventListener('click', () => this.onBoardClick(code, owner));
         rowEl.appendChild(btn);
@@ -261,20 +255,15 @@ export class ControlsUI {
     }
     this.grid.appendChild(board);
 
-    // Fingers bound off the drawn board (e.g. shift, arrows), and the
-    // one-hand thumb when it is set to none, still need a handle.
-    const extras = this.allCells().filter((id) => {
-      const code = this.getCode(b, id);
-      return code === null || !ON_BOARD.has(code);
-    });
+    // Fingers bound off the drawn board (e.g. shift, arrows) still need a handle.
+    const extras = this.allCells().filter((id) => !ON_BOARD.has(this.getCode(b.keys, id)));
     if (extras.length > 0) {
       const row = document.createElement('div');
       row.className = 'kb-extra';
       for (const id of extras) {
-        const code = this.getCode(b, id);
         const btn = document.createElement('button');
         btn.className = 'kb-key';
-        btn.textContent = `${this.cellName(id)}: ${code === null ? 'none' : this.label(code)}`;
+        btn.textContent = `${this.cellName(id)}: ${this.label(this.getCode(b.keys, id))}`;
         style(btn, id);
         btn.addEventListener('click', () => (this.capturing === id ? this.endCapture() : this.startCapture(id)));
         row.appendChild(btn);

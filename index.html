@@ -91,12 +91,8 @@
 
           <details id="controls-wrap" class="menu-section">
             <summary>controls</summary>
-            <div class="seg" id="sel-controls" role="radiogroup">
-              <button data-value="default">default</button>
-              <button data-value="vn">v / n</button>
-              <button data-value="custom">custom</button>
-            </div>
             <div id="key-grid"></div>
+            <button id="controls-reset" class="mini-reset">reset to default</button>
           </details>
 
           <details id="past-runs-wrap" class="menu-section">
@@ -107,14 +103,14 @@
 
         <!-- Press-all gate -->
         <div id="armed" class="overlay hidden">
-          <h2>press all to start</h2>
+          <h2>press all keys below to start</h2>
           <p id="gate-hint" class="hint"></p>
           <p class="hint dim">esc to go back</p>
         </div>
 
         <!-- Press-all prompt over the end-of-run screen -->
         <div id="restart" class="overlay hidden">
-          <h2>press all to start</h2>
+          <h2>press all keys below to start</h2>
         </div>
 
         <!-- Countdown -->

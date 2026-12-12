@@ -237,8 +237,24 @@ canvas {
   cursor: pointer;
 }
 
-#controls-wrap .seg {
-  margin: 8px 0 10px;
+#controls-wrap #key-grid {
+  margin-top: 8px;
+}
+
+.mini-reset {
+  margin-top: 8px;
+  padding: 3px 10px;
+  font-size: 11px;
+  border-radius: 6px;
+  border: 1px solid rgba(190, 231, 222, 0.25);
+  background: transparent;
+  color: #9fe8d8;
+  cursor: pointer;
+}
+
+.mini-reset:disabled {
+  opacity: 0.35;
+  cursor: default;
 }
 
 .kb {
@@ -289,6 +305,11 @@ canvas {
 
 .kb-key.bound.one-hand {
   border-style: dashed;
+}
+
+/* Bound, but the selected mode doesn't play it. */
+.kb-key.bound.inactive:not(.capturing) {
+  opacity: 0.35;
 }
 
 .kb-key.capturing {

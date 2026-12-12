@@ -37,7 +37,7 @@ host. If your host allows custom headers, add
    READY button shows the projected run as `drops× [duration]`, e.g.
    `100× [1m 40s]`. The top-right HUD is always visible: outside a run it
    shows the cumulative score of every run kept in this browser and `0/N`.
-3. **Ready → press all to start**: every bound key must be pressed once; in
+3. **Ready → press all keys below to start**: every bound key must be pressed once; in
    chord modes, also hold several keys together — if some don't light up,
    the keyboard is dropping chord presses (see *Keyboard rollover* below).
 4. A countdown synced to the falling rhythm starts the run. During gameplay
@@ -47,7 +47,7 @@ host. If your host allows custom headers, add
    the completion screen — **CSV export is manual** (the *save csv* button
    there, or later from the lobby's *past runs* list). Nothing downloads
    automatically.
-6. The completion screen (`drops × presses`, score) shows *press all to
+6. The completion screen (`drops × presses`, score) shows *press all keys below to
    start* at the top: pressing every key again immediately starts another
    run with the same settings (endless continuation); every run is kept
    separately in past runs.
@@ -60,14 +60,15 @@ fingers):
 | left  | Q      | W    | E      | R     | V     |
 | right | P      | O    | I      | U     | N     |
 
-In single-hand modes the played hand's thumb moves to the **spacebar**
-(shown as `_` in the key hints); V/N stay the thumbs in ten-finger mode.
-The desktop menu's **controls** section rebinds keys per player (stored in
-`localStorage`): presets *default* (as above) and *v / n* (thumbs stay on
-V/N in single-hand modes too), or *custom* — on the drawn keyboard, click a coloured key, then
-press or click its new key (a key already in use swaps; Escape and \` can't be bound). The CSV is
-finger-based, so bindings don't change the data; the run record in
-`localStorage` keeps the bindings used.
+In single-hand modes the **spacebar also presses the played thumb**, as
+well as its own key (V/N); in ten-finger mode only V/N do. The desktop
+menu's **controls** section shows a drawn keyboard: each finger's key in
+its colour, Space dashed when it's the extra thumb key, and keys the
+selected mode doesn't play dimmed. Click a coloured key, then press or
+click its new key (a key already in use swaps; Escape and \` can't be
+bound); *reset to default* restores the table above. Bindings are stored
+per browser in `localStorage`. The CSV is finger-based, so bindings don't
+change the data; the run record in `localStorage` keeps the bindings used.
 3-finger mode uses index/middle/ring (W-E-R / U-I-O); 4-finger uses the
 non-thumb four (Q-W-E-R / U-I-O-P). Mobile devices get a touch demo
 (3/4/5-finger, 4 by default, chords capped at 2; 5-finger puts the thumb on

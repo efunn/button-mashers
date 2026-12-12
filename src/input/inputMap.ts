@@ -4,7 +4,7 @@ import { FINGERS, HANDS, slotKey } from '../core/types';
 
 export type { KeyBindings };
 
-/** The config's bindings (the "default" controls preset). */
+/** The config's bindings (the "default" controls). */
 export function bindingsFromConfig(cfg: GameConfig): KeyBindings {
   return {
     keys: { l: { ...cfg.keys.l }, r: { ...cfg.keys.r } },
@@ -23,28 +23,30 @@ export function buildCodeMap(b: KeyBindings): Map<string, FingerSlot> {
   return map;
 }
 
+/** The hand played in a one-hand mode, or null in two-hand mode. */
+function playedHand(mode: ModeSelection): Hand | null {
+  return mode.hands === 'left' ? 'l' : mode.hands === 'right' ? 'r' : null;
+}
+
 /**
- * The key code for a slot under a given mode: in single-hand modes the
- * played hand's thumb moves to the single-hand thumb key (if any);
- * ten-finger (both hands) keeps the bound thumb keys.
+ * The key shown (and bound) for a slot: always the finger's own key. In
+ * one-hand modes the single-hand thumb key (Space) *also* presses the played
+ * thumb — see buildEffectiveCodeMap.
  */
-export function effectiveCodeForSlot(b: KeyBindings, mode: ModeSelection, slot: FingerSlot): string {
-  const playedHand: Hand | null = mode.hands === 'left' ? 'l' : mode.hands === 'right' ? 'r' : null;
-  if (b.singleHandThumbKey && playedHand !== null && slot.hand === playedHand && slot.finger === 't') {
-    return b.singleHandThumbKey;
-  }
+export function effectiveCodeForSlot(b: KeyBindings, _mode: ModeSelection, slot: FingerSlot): string {
   return b.keys[slot.hand][slot.finger];
 }
 
-/** code -> slot lookup for a mode. The replaced thumb key is unmapped. */
+/**
+ * code -> slot lookup for a mode: every finger's own key, plus — in
+ * one-hand modes — the single-hand thumb key as an extra key for the played
+ * thumb (unless a finger is bound to that key itself, which wins).
+ */
 export function buildEffectiveCodeMap(b: KeyBindings, mode: ModeSelection): Map<string, FingerSlot> {
-  const map = new Map<string, FingerSlot>();
-  for (const hand of HANDS) {
-    for (const finger of FINGERS) {
-      const slot: FingerSlot = { hand, finger };
-      map.set(effectiveCodeForSlot(b, mode, slot), slot);
-    }
-  }
+  const map = buildCodeMap(b);
+  const hand = playedHand(mode);
+  const alias = b.singleHandThumbKey;
+  if (hand !== null && alias && !map.has(alias)) map.set(alias, { hand, finger: 't' });
   return map;
 }
 

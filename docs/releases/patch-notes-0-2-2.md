@@ -19,27 +19,24 @@ affect its meaning.)*
   drop > 1.)*
 - Added a **controls** section to the desktop menu for arbitrary
   finger→key mapping. *(Amended details:)*
-  - *Presets: **default** (the config keys, one-hand thumb on Space) and
-    **v / n** (thumbs stay on V/N in single-hand modes too); editing any
-    key switches to **custom**, which is remembered when you flip back to a
-    preset.*
+  - *(Superseded — see "Thumb keys reworked" below.) First shipped with
+    presets default / v / n / custom and a separate one-hand thumb key.*
   - *Shown as a drawn keyboard (physical ANSI layout: number row, three
     letter rows with stagger, spacebar; legends follow the browser's
     keyboard layout where the Keyboard API is available). Bound keys are
     filled in their finger colour, rounded for the right hand and squarer
-    for the left; the one-hand thumb key (Space by default) has a dashed
-    border. Hover a key for its finger.*
+    for the left; Space is dashed when it's the extra thumb key. Hover a
+    key for its finger.*
   - *Click a coloured key to pick up that finger (it pulses), then press
     the new key on your keyboard **or click it on the drawn one**. A key
     already in use swaps with the edited finger; Escape (or clicking the
     same key) cancels. Escape and \` (debug overlay) can't be bound; \` is
     dimmed on the drawing, and pressing/clicking either does nothing (the
     finger stays picked up). No instruction or error text — the pulse is
-    the only prompt. Hidden extra: Backspace while the one-hand thumb is
-    picked up sets it to none (the v / n preset is the visible way).*
-  - *Fingers bound to keys that aren't drawn (shift, arrows, …), and the
-    one-hand thumb when set to none, appear as small labelled buttons under
-    the keyboard so they can still be picked up.*
+    the only prompt.*
+  - *Fingers bound to keys that aren't drawn (shift, arrows, …) appear as
+    small labelled buttons under the keyboard so they can still be picked
+    up.*
   - *While the menu (or end-of-run panel) is docked on the left, the
     finger columns and their key hints are laid out in the space to its
     right, so all ten keys stay visible in two-hand mode and rebinds show
@@ -130,6 +127,37 @@ affect its meaning.)*
   doing nothing.*
 - *New tests: the `ns` filename tag, and `failScore` default / null /
   non-negative rejection (76 tests, all passing).*
+
+# Thumb keys reworked (after the audit fixes)
+**Gameplay-visible input change.** Through commit e6cdffa, one-hand modes
+*replaced* the played thumb's key with Space (V/N did nothing there).
+Now:
+- *Every finger keeps its own key in every mode. In one-hand modes Space
+  **also** presses the played thumb, so both N and Space work for the right
+  thumb (V and Space for the left). Two-hand mode: V/N only — Space can't
+  tell which thumb. A finger bound to Space directly takes precedence.*
+- *The menu's finger keys show the thumb's own key (N/V or whatever it's
+  rebound to), not the spacebar. A finger bound to Space shows a small
+  horizontal bar instead of `_`.*
+- *Controls: the default / v / n / custom presets and the separate
+  "one-hand thumb" setting are gone — just the drawn keyboard plus a
+  **reset to default** button. Space is drawn dashed in the thumb's colour
+  when it's the extra thumb key; clicking it picks up the thumb. Keys the
+  selected mode doesn't play (idle hand, unused fingers) are dimmed but
+  still rebindable. So "click N, press K" makes K the right thumb, and K +
+  Space both work in right-hand mode.*
+- *Saved controls from the earlier build: custom key sets are kept; the old
+  "v / n" choice loads as default.*
+- *Data: CSV columns and press attribution unchanged (presses map to
+  fingers). Thumb presses in one-hand modes can now come from either key;
+  the CSV doesn't record which.*
+
+# Wording fix (from the first outside tester)
+- *"PRESS ALL TO START" → **"PRESS ALL KEYS BELOW TO START"** (pre-run
+  gate and end-of-run banner). A tester read "all" as the name of a button
+  and suggested "press all letters below to start"; "keys" rather than
+  "letters" because a finger bound to Space shows a bar, and on touch
+  devices they're buttons.*
 
 # Notes for next playtest
 - Check the music balance against the effects — levels were picked in code

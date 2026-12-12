@@ -56,7 +56,7 @@ export interface ModesConfig {
   threeFingerSet: Finger[];
   /** Fingers used in 4-finger mode (default the four non-thumb fingers). */
   fourFingerSet: Finger[];
-  /** Thumb key for single-hand modes (replaces the configured thumb key). */
+  /** Extra key for the played thumb in single-hand modes (its own key still works). */
   singleHandThumbKey: string;
   mobile: { fingers: number; maxChord: number };
 }

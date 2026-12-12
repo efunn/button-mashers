@@ -49,6 +49,8 @@ export interface RenderState {
   clock: RippleClock;
   now: number;
   labels: Map<string, string>;
+  /** Slots bound to the spacebar: their key cap is drawn as a wide bar. */
+  spaceSlots: Set<string>;
   fingerStates: Map<string, FingerVisualState>;
   /** Per-slot ammo translucency (1 = fully available); crosshair mode only. */
   fingerAlpha: Map<string, number> | null;
@@ -126,6 +128,7 @@ export function renderFrame(ctx: CanvasRenderingContext2D, cfg: GameConfig, stat
     state.fingerMode,
     state.windowPulse,
     state.fingerAlpha,
+    state.spaceSlots,
   );
 
   for (const effect of state.effects) {

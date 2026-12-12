@@ -115,9 +115,9 @@ export interface RunRecord {
 }
 
 /**
- * Finger -> key bindings (KeyboardEvent.code). `keys` are used as-is in
- * ten-finger mode; in single-hand modes the played hand's thumb moves to
- * `singleHandThumbKey` when it is set (null = keep the hand's thumb key).
+ * Finger -> key bindings (KeyboardEvent.code). Each finger has its own key
+ * in every mode; in one-hand modes `singleHandThumbKey` (Space, from the
+ * config) also presses the played thumb. null = no extra thumb key.
  */
 export interface KeyBindings {
   keys: Record<Hand, Record<Finger, string>>;

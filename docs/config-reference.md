@@ -59,12 +59,13 @@ attribution; `noPress` is applied per object when the cycle resolves.
 `KeyboardEvent.code` values (physical key positions — layout-independent)
 per hand (`l`/`r`) and finger (`t`/`i`/`m`/`r`/`l` = thumb…little).
 Duplicate codes are rejected. Remapping here is safe; the UI labels follow.
-These are the *default* controls preset — players can rebind per browser in
-the lobby's controls section (stored in `localStorage` as `bm:controls`).
+These are the default controls — players can rebind per browser in the
+lobby's controls section (stored in `localStorage` as `bm:controls`).
 
-In single-hand modes the played hand's thumb key is replaced by
-`modes.singleHandThumbKey` (default `"Space"`, displayed as `_`); the
-replaced key becomes unmapped for that mode.
+In single-hand modes `modes.singleHandThumbKey` (default `"Space"`) is an
+*extra* key for the played thumb; the thumb's own key keeps working. It is
+unused in two-hand mode, and a finger bound to that key directly takes
+precedence.
 
 ## audio
 

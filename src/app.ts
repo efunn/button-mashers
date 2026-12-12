@@ -46,6 +46,8 @@ export class App {
   private labelFor: (code: string) => string = (code) => labelForCode(code);
   /** slotKey -> display label under the current mode. */
   private slotLabels = new Map<string, string>();
+  /** slotKeys bound to the spacebar under the current mode (drawn as a bar). */
+  private spaceSlots = new Set<string>();
 
   private readonly keyboard: KeyboardInput;
   private readonly touch: TouchInput;
@@ -220,6 +222,7 @@ export class App {
     this.layout = this.computeCurrentLayout();
     // Mode-aware bindings: single-hand modes put the thumb on the spacebar.
     this.keyboard.setMode(this.lobby.getMode(), this.controls.bindings);
+    this.controls.setMode(this.lobby.getMode());
     // Idle attract rain (and the music beat) follows the selected speed.
     const idlePeriod = periodOf(this.lobby.getMode(), this.cfg);
     if (this.idleClock.periodMs !== idlePeriod) {
@@ -237,8 +240,11 @@ export class App {
     const mode = this.lobby.getMode();
     const bindings = this.controls.bindings;
     this.slotLabels = new Map();
+    this.spaceSlots = new Set();
     for (const slot of this.layout.orderedSlots) {
-      this.slotLabels.set(slotKey(slot), this.labelFor(effectiveCodeForSlot(bindings, mode, slot)));
+      const code = effectiveCodeForSlot(bindings, mode, slot);
+      this.slotLabels.set(slotKey(slot), this.labelFor(code));
+      if (code === 'Space') this.spaceSlots.add(slotKey(slot));
     }
   }
 
@@ -742,6 +748,7 @@ export class App {
       clock,
       now,
       labels: this.slotLabels,
+      spaceSlots: this.spaceSlots,
       fingerStates,
       fingerAlpha,
       fingerMode,

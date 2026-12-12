@@ -23,6 +23,7 @@ export function drawFingers(
   mode: FingerMode,
   windowPulse: number | null,
   alphas: Map<string, number> | null,
+  spaceSlots: Set<string> = new Set(),
 ): void {
   for (const slot of layout.orderedSlots) {
     const key = slotKey(slot);
@@ -64,7 +65,15 @@ export function drawFingers(
     ctx.stroke();
 
     // Key letter (labels are slot-keyed and already mode-resolved).
-    if (showLetters) {
+    if (showLetters && spaceSlots.has(key)) {
+      // Spacebar: a small horizontal bar instead of the '_' glyph.
+      ctx.fillStyle = state === 'idle' ? 'rgba(43, 57, 63, 0.85)' : '#ffffff';
+      const w = r * 1.1;
+      const h = Math.max(4, r * 0.28);
+      ctx.beginPath();
+      ctx.roundRect(x - w / 2, y - h / 2, w, h, h / 2);
+      ctx.fill();
+    } else if (showLetters) {
       const label = labels.get(key) ?? '';
       ctx.fillStyle = state === 'idle' ? 'rgba(43, 57, 63, 0.85)' : '#ffffff';
       ctx.font = `700 ${Math.round(r * 0.9)}px "Avenir Next", "Segoe UI", system-ui, sans-serif`;
