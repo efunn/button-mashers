@@ -153,7 +153,27 @@ that timeline — dropped or janky frames cannot contaminate the data. See
 `src/core/` (clock, trial generation, run controller, reconciliation), all
 covered by `npm test`.
 
-## Housekeeping
+## Repository layout
 
-*(repo/package name: `button-mashers`; CSV files keep the `bm_` prefix)*
+| path | contents |
+| ---- | -------- |
+| `src/core/` | Experiment logic: clock, trial generation/counterbalancing, game control (latch, scoring, resolve), chord reconciliation. No DOM. |
+| `src/render/` | Canvas drawing only: layout geometry, backdrop, falling bands/objects, crosshairs, effects. Reads a snapshot; never mutates game state. |
+| `src/input/` | Keyboard (`event.code` → finger slot) and mobile touch buttons. |
+| `src/ui/`, `src/app.ts` | Lobby, press-all gate, and the top-level state machine. |
+| `src/audio/` | Synthesized WebAudio cues. |
+| `src/data/` | Participant ID, `localStorage` store, CSV + filename. |
+| `src/config/` | Config types, JSONC loader, validator. |
+| `public/game-config.json` | The experiment config (see [docs/config-reference.md](docs/config-reference.md)). |
+| `tests/` | Vitest suites for `core`, config, CSV, and input mapping. |
+| `docs/plans/` | Prospective patch notes (the spec for the next version). |
+| `docs/releases/` | What each version actually shipped, with amendments. |
+
+Development is spec-first: each version starts as `docs/plans/patch-notes-X-Y-Z.md`
+and, once built, gets an amended counterpart in `docs/releases/`. Read the
+releases folder in order for the design history (e.g. v0.2.0 explains why
+the game switched from rising shells to falling neutral bands).
+
+The repo/package name is `button-mashers` and CSV files keep the `bm_`
+prefix; the game's display name is Tideline.
 
