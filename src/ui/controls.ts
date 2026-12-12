@@ -71,6 +71,7 @@ export class ControlsUI {
     seg.addEventListener('click', (e) => {
       const btn = (e.target as HTMLElement).closest('button');
       if (!btn?.dataset.value) return;
+      this.cancelCapture();
       this.preset = btn.dataset.value as ControlsPreset;
       this.commit();
     });
@@ -152,6 +153,11 @@ export class ControlsUI {
     (document.activeElement as HTMLElement | null)?.blur();
     this.onCapture?.(true);
     this.render();
+  }
+
+  /** Drop any picked-up finger (e.g. when the menu closes). */
+  cancelCapture(): void {
+    if (this.capturing !== null) this.endCapture();
   }
 
   private endCapture(): void {

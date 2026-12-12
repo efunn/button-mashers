@@ -25,6 +25,20 @@ describe('validateConfig', () => {
     expect(() => validateConfig(badDefault)).toThrow(/defaultSpeed/);
   });
 
+  it('run.failScore: defaults to -10, allows null, rejects non-negative', () => {
+    const missing = JSON.parse(JSON.stringify(testConfig()));
+    delete missing.run.failScore;
+    expect(validateConfig(missing).run.failScore).toBe(-10);
+
+    const off = JSON.parse(JSON.stringify(testConfig()));
+    off.run.failScore = null;
+    expect(validateConfig(off).run.failScore).toBeNull();
+
+    const zero = JSON.parse(JSON.stringify(testConfig()));
+    zero.run.failScore = 0;
+    expect(() => validateConfig(zero)).toThrow(/run\.failScore/);
+  });
+
   it('accepts the shipped public/game-config.json (with comments)', () => {
     const path = fileURLToPath(new URL('../public/game-config.json', import.meta.url));
     const raw = JSON.parse(stripJsonComments(readFileSync(path, 'utf-8')));

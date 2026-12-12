@@ -135,6 +135,8 @@ export class LobbyUI {
 
   /** Effects slider + music toggle/slider; persisted on every change. */
   wireAudio(initial: AudioPrefs): void {
+    // masterVolume 0 = silent collection: no sliders that do nothing.
+    el<HTMLElement>('vol-sfx').closest('.field')!.classList.toggle('hidden', this.cfg.audio.masterVolume === 0);
     const prefs = { ...initial };
     const sfx = el<HTMLInputElement>('vol-sfx');
     const music = el<HTMLInputElement>('vol-music');

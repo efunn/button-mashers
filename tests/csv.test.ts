@@ -70,4 +70,13 @@ describe('csvFilename', () => {
       csvFilename({ identifier: 'ABC123', nickname: '', mode: mode({ fingersPerHand: 3, chordSize: 2, difficulty: 'hard', speed: 'extreme' }), startedAt, aborted: true }),
     ).toBe('bm_ABC123_l3f2o_hard_extreme_20260708-153012_aborted.csv');
   });
+
+  it('tags no-surrender runs with ns after the speed', () => {
+    expect(
+      csvFilename({ identifier: 'ABC123', nickname: '', mode: mode({ speed: 'fast', noSurrender: true }), startedAt, aborted: false }),
+    ).toBe('bm_ABC123_l5f1o_medium_fast_ns_20260708-153012.csv');
+    expect(
+      csvFilename({ identifier: 'ABC123', nickname: '', mode: mode({ speed: 'fast', noSurrender: false }), startedAt, aborted: false }),
+    ).toBe('bm_ABC123_l5f1o_medium_fast_20260708-153012.csv');
+  });
 });

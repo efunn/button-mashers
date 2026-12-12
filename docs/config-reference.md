@@ -39,7 +39,7 @@ timing (150 ms — easy has one, medium two, hard three).
 | ------------------ | ---------------- | ------------------------------------------------------------------------------------ |
 | `targetTrialCount` | number           | Desired trials per run. The actual count is the smallest fully counterbalanced multiple ≥ this that fits the bounds (default 100: 25 conditions → 100; 24 → 120). |
 | `trialCountBounds` | [number, number] | Acceptable [min, max] total trials. If no counterbalanced multiple fits, the closest one is used and the lobby shows a warning. |
-| `failScore`        | number \| null  | The run ends early (saved as aborted, titled "out of points") once its score is ≤ this. Optional; default `-10`; `null` disables (and hides the lobby's *no surrender* toggle, which players use to opt out per run). |
+| `failScore`        | number \| null  | The run ends early (saved as aborted, titled "out of points") once its score is ≤ this. Must be negative (runs start at 0). Optional; default `-10`; `null` disables (and hides the lobby's *no surrender* toggle, which players use to opt out per run). |
 
 ## scoring
 

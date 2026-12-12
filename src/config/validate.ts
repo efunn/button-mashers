@@ -98,6 +98,11 @@ export function validateConfig(raw: unknown): GameConfig {
     // Optional; null disables the early end. Defaults to -10.
     failScore: run.failScore === undefined ? -10 : run.failScore === null ? null : num(run, 'run', 'failScore'),
   };
+  // Runs start at 0, so a non-negative fail score would end every run on
+  // its first frame.
+  if (runOut.failScore !== null && runOut.failScore >= 0) {
+    throw new ConfigError('run.failScore', 'must be negative (or null to disable)');
+  }
 
   const scoring = req(root.scoring, 'scoring');
   const scoringOut = {

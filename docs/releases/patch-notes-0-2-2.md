@@ -116,6 +116,21 @@ affect its meaning.)*
   due are skipped instead of all firing at once, and the music fades in
   over ~0.5 s.
 
+# Audit fixes (after the first v0.2.2 deploy, commit 9f115dd)
+- *Picking up a key in controls and then hitting READY (or Enter in the
+  nickname box) left game keys switched off, so the press-all screen
+  ignored every key until Escape. Leaving the menu now drops the
+  picked-up key; clicking a preset does too.*
+- *The menu HUD's cumulative score re-read and parsed every stored run on
+  each layout refresh (every resize event and selector click), which gets
+  slow as runs pile up. It's now computed once at load and after each run.*
+- *`run.failScore` must be negative: 0 or above would have ended every run
+  on its first frame (scores start at 0). The config check now rejects it.*
+- *With `audio.masterVolume: 0` the sound sliders are hidden instead of
+  doing nothing.*
+- *New tests: the `ns` filename tag, and `failScore` default / null /
+  non-negative rejection (76 tests, all passing).*
+
 # Notes for next playtest
 - Check the music balance against the effects — levels were picked in code
   and haven't been listened to or tuned.

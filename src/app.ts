@@ -55,6 +55,8 @@ export class App {
   private gate: PressAllGate | null = null;
 
   private readonly identifier: string;
+  /** Sum of stored run scores; recomputed only when runs change (parsing every run is slow). */
+  private cumulative = cumulativeScore();
 
   // Run state
   private runClock: RippleClock | null = null;
@@ -245,7 +247,7 @@ export class App {
    * this browser and 0/N for the selected mode's trial count.
    */
   private showIdleHud(): void {
-    el('hud-score').textContent = String(cumulativeScore());
+    el('hud-score').textContent = String(this.cumulative);
     el('hud-progress').textContent = `0/${this.lobby.plannedTrials}`;
   }
 
@@ -278,6 +280,8 @@ export class App {
   }
 
   private enterArmed(): void {
+    // A finger left picked up in the controls would keep game keys suspended.
+    this.controls.cancelCapture();
     this.state = 'armed';
     this.keyboard.captureKeys = true;
     this.gate = new PressAllGate(this.currentModeSlots());
@@ -381,6 +385,7 @@ export class App {
     this.runRecord.rawPresses = this.controller.rawPresses;
     // Kept in localStorage; CSV export is manual only (save button below).
     saveRun(this.runRecord);
+    this.cumulative = cumulativeScore();
 
     const hasData = this.runRecord.results.length > 0;
     this.showIdleHud();
