@@ -152,8 +152,10 @@ tie-break) after the drop resolves.
 
 - Keyboard scan + OS + browser add a roughly constant 5–30 ms latency per
   device; treat `press_ms` as *relative* within a run, not absolute.
-- Firefox quantizes event timestamps to ~2 ms by default; the run record in
-  `localStorage` stores the user agent for each run.
+- On Windows, key-press times can come in 15.6 ms steps (the Windows timer
+  tick). `src/python/check_binning.py` checks files for this binning. Most
+  analyses are unaffected by binning. The run record in `localStorage`
+  stores the user agent for each run.
 - **Keyboard rollover**: Q/W/E sit in a classic ghosting cluster on 2-key
   rollover keyboards, so 3-object chords can silently drop a key and be
   misrecorded as an omission. The press-all gate's chord check surfaces
